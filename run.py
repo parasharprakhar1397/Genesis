@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from genesis import Config, Simulation
+from genesis.analysis import analyze_simulation, print_summary, save_summary
 
 
 def main() -> None:
@@ -23,6 +24,10 @@ def main() -> None:
         seed=args.seed,
         completed_ticks=simulation.tick,
     )
+
+    summary = analyze_simulation(simulation)
+    print_summary(summary)
+    save_summary(summary, args.output)
 
     survivors = simulation.alive_count
     deaths = len(simulation.organisms) - survivors

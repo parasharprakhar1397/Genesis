@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import random
 
 from .config import Config
@@ -64,6 +65,9 @@ class World:
         ]
         if not candidates:
             return 0.0, []
+
+        # The caller resolves competition across organisms. This method is only
+        # responsible for identifying food at one organism's position.
         return sum(food.energy for food in candidates), candidates
 
     def remove_food(self, food: Food) -> None:
@@ -71,4 +75,8 @@ class World:
         self.spawn_replacement_food()
 
     def wrap(self, position: Vector2) -> Vector2:
-        return wrap_position(position, self.config.world_width, self.config.world_height)
+        return wrap_position(
+            position,
+            self.config.world_width,
+            self.config.world_height,
+        )

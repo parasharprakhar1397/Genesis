@@ -74,6 +74,8 @@ class Simulation:
                 apply_energy_cost(organism, self.config)
 
     def _resolve_food(self) -> None:
+        # Resolve all contenders from the same post-movement world state,
+        # independently of organism iteration order.
         contenders: dict[int, list[tuple[Organism, float]]] = {}
         for organism in self.organisms:
             if not organism.alive or organism.energy < 0:

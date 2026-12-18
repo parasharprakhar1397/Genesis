@@ -50,4 +50,4 @@ Each tick uses a read/compute/write structure:
 6. Apply death.
 7. Record telemetry.
 
-Food competition is resolved independently of organism iteration order. The closest claimant gets the food; exact ties split the energy equally.
+Food competition is resolved independently of organism iteration order. A sole claimant gets all energy; exact multi-organism claimants split the food equally.
