@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GENESIS v2 — Real-Time Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #f1f3f6;
+      --border: #e2e6ec;
+      --text: #111827;
+      --text-muted: #5b6472;
+      --normal: #059669;
+      --poison: #dc2626;
+      --premium: #d97706;
+      --pass: #4f46e5;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(17, 24, 39, 0.06);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.4;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .c-normal { color: var(--normal); }
+    .c-poison { color: var(--poison); }
+    .c-premium { color: var(--premium); }
+    .c-pass { color: var(--pass); }
+
+    /* Top Toolbar */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
+    .brand-badge {
+      font-size: 10px; font-weight: 600; text-transform: uppercase;
+      background: var(--surface-2); color: var(--text-muted);
+      padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border);
+    }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ctrl-group {
+      display: flex; align-items: center; gap: 5px;
+      background: var(--surface-2); padding: 3px 8px; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .ctrl-group label { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+    .ctrl-group input[type="number"] {
+      width: 64px; border: none; background: transparent;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text); outline: none;
+    }
+    button {
+      font-family: inherit; font-size: 12px; font-weight: 500;
+      padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: var(--surface-2); border-color: #cbd5e1; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-hover); }
+    button.active { background: #eef2ff; color: var(--pass); border-color: #c7d2fe; }
+
+    /* World Config Drawer */
+    .config-drawer {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: none;
+    }
+    .config-drawer.open { display: block; }
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .cfg-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+    .cfg-card h4 {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 8px;
+    }
+    .cfg-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 6px; font-size: 12px;
+    }
+    .cfg-row:last-child { margin-bottom: 0; }
+    .cfg-row input[type="number"] {
+      width: 72px; padding: 3px 6px; border: 1px solid var(--border);
+      border-radius: 6px; background: var(--surface);
+      font-family: 'JetBrains Mono', monospace; font-size: 11.5px; text-align: right;
+    }
+    .cfg-note { font-size: 10.5px; color: var(--text-muted); margin-top: 6px; }
+
+    /* Main Workspace */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(320px, 1.2fr) minmax(360px, 1fr);
+      gap: 14px;
+      padding: 14px 16px;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    @media (max-width: 1024px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    /* World Canvas Card */
+    .world-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .world-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--text-muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .world-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 68vh;
+      background: #fafbfc;
+    }
+    #world-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    .overlay-pill {
+      position: absolute; top: 10px; left: 10px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 6px rgba(17, 24, 39, 0.08);
+      pointer-events: none;
+    }
+    .overlay-pill.show { display: inline-flex; }
+    .status-bar {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+      font-size: 11.5px; color: var(--text-muted); background: var(--surface);
+    }
+
+    /* Right Panel: Tabs & Analytics */
+    .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .tabs {
+      display: flex; border-bottom: 1px solid var(--border); background: var(--bg);
+    }
+    .tab-btn {
+      flex: 1; border: none; border-radius: 0; background: transparent;
+      padding: 10px 8px; font-size: 12px; font-weight: 500; color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+    }
+    .tab-btn.active {
+      color: var(--accent); background: var(--surface);
+      border-bottom-color: var(--accent); font-weight: 600;
+    }
+    .tab-pane { display: none; padding: 14px; overflow-y: auto; max-height: 76vh; }
+    .tab-pane.active { display: flex; flex-direction: column; gap: 14px; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    }
+    @media (max-width: 600px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .kpi-label { font-size: 10.5px; color: var(--text-muted); font-weight: 500; }
+    .kpi-val { font-size: 16px; font-weight: 700; margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+
+    .section {
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11.5px; font-weight: 600; color: var(--text);
+    }
+    .chart-legend { display: flex; gap: 8px; font-size: 10.5px; font-weight: 600; }
+    .chart-box {
+      width: 100%; height: 155px; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+    }
+    .chart-canvas { display: block; width: 100%; height: 100%; }
+
+    .data-table {
+      width: 100%; border-collapse: collapse; font-size: 11px;
+    }
+    .data-table th, .data-table td {
+      padding: 5px 6px; border-bottom: 1px solid var(--border); text-align: right;
+    }
+    .data-table th:first-child, .data-table td:first-child { text-align: left; }
+    .data-table th {
+      font-weight: 600; color: var(--text-muted); background: var(--bg); font-size: 10px;
+    }
+    .data-table td { font-family: 'JetBrains Mono', monospace; }
+
+    .hist-list { display: flex; flex-direction: column; gap: 4px; }
+    .hist-row { display: grid; grid-template-columns: 42px 1fr 28px; align-items: center; gap: 6px; font-size: 11px; }
+    .hist-label { color: var(--text-muted); font-family: 'JetBrains Mono', monospace; text-align: right; }
+    .hist-track { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+    .hist-fill { height: 100%; background: var(--accent); border-radius: 4px; }
+    .hist-count { font-family: 'JetBrains Mono', monospace; text-align: right; }
+
+    .pass-list {
+      display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto;
+    }
+    .pass-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 5px 8px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 6px; font-size: 11px; cursor: pointer;
+    }
+    .pass-item:hover { border-color: var(--pass); background: #eef2ff; }
+
+    .learned-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    .learned-card-top {
+      display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 5px;
+    }
+    .prob-track { height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .prob-fill { height: 100%; border-radius: 999px; }
+    .seg-normal { background: var(--normal); }
+    .seg-poison { background: var(--poison); }
+    .seg-premium { background: var(--premium); }
+
+    /* Footer Export Bar */
+    footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .export-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .toast { font-size: 11.5px; color: var(--normal); font-weight: 500; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-title">GENESIS</span>
+      <span class="brand-badge">v2 · Category Learning</span>
+    </div>
+    <div class="controls">
+      <div class="ctrl-group">
+        <label for="inp-seed">Seed</label>
+        <input id="inp-seed" type="number" value="42" />
+      </div>
+      <div class="ctrl-group">
+        <label for="inp-ticks">Ticks</label>
+        <input id="inp-ticks" type="number" value="1500" min="1" max="50000" />
+      </div>
+      <div class="ctrl-group">
+        <label for="inp-speed">Speed</label>
+        <input id="inp-speed" type="range" min="1" max="120" value="15" style="width:84px" />
+        <span id="speed-label" class="mono" style="font-size:11px;min-width:44px">15 t/s</span>
+      </div>
+      <button id="btn-play" class="primary">Play</button>
+      <button id="btn-step">Step</button>
+      <button id="btn-reset">Reset</button>
+      <button id="btn-pause-pass" title="Automatically pause when an organism decides to PASS">Pause on PASS</button>
+      <button id="btn-config">World Config</button>
+    </div>
+  </header>
+
+  <section id="config-drawer" class="config-drawer">
+    <div class="config-grid">
+      <div class="cfg-card">
+        <h4>Food &amp; Consequences</h4>
+        <div class="cfg-row"><label>Food Count</label><input id="cfg-food-count" type="number" value="25" min="0" max="300" /></div>
+        <div class="cfg-row"><label>Consume Radius</label><input id="cfg-consume-rad" type="number" value="1.0" step="0.1" min="0.1" /></div>
+        <div class="cfg-row"><label class="c-normal">NORMAL Energy</label><input id="cfg-e-normal" type="number" value="10" step="1" /></div>
+        <div class="cfg-row"><label class="c-poison">POISON Energy</label><input id="cfg-e-poison" type="number" value="-20" step="1" /></div>
+        <div class="cfg-row"><label class="c-premium">PREMIUM Energy</label><input id="cfg-e-premium" type="number" value="40" step="1" /></div>
+        <div class="cfg-row"><label>Prob Weight N / Po / Pr</label>
+          <span style="display:flex;gap:3px">
+            <input id="cfg-p-normal" type="number" value="0.40" step="0.05" min="0" style="width:46px" />
+            <input id="cfg-p-poison" type="number" value="0.30" step="0.05" min="0" style="width:46px" />
+            <input id="cfg-p-premium" type="number" value="0.30" step="0.05" min="0" style="width:46px" />
+          </span>
+        </div>
+        <div id="prob-readout" class="cfg-note mono">Normalized: N 40% · Po 30% · Pr 30%</div>
+      </div>
+
+      <div class="cfg-card">
+        <h4>Learning Model</h4>
+        <div class="cfg-row"><label>Alpha (learning rate)</label><input id="cfg-alpha" type="number" value="0.3" step="0.05" min="0" max="1" /></div>
+        <div class="cfg-row"><label>v_thresh</label><input id="cfg-vthresh" type="number" value="-10" step="1" /></div>
+        <div class="cfg-row"><label>Tau (temperature)</label><input id="cfg-tau" type="number" value="2.5" step="0.1" min="0.1" /></div>
+        <div class="cfg-note">V_new = V_old + alpha * (delta - V_old)<br/>P(consume) = 1 if V ≥ 0, else σ((V − v_th)/τ)</div>
+      </div>
+
+      <div class="cfg-card">
+        <h4>Survival &amp; Metabolism</h4>
+        <div class="cfg-row"><label>Population Size</label><input id="cfg-pop" type="number" value="100" min="1" max="500" /></div>
+        <div class="cfg-row"><label>Starting Energy</label><input id="cfg-start-e" type="number" value="100" min="1" step="10" /></div>
+        <div class="cfg-row"><label>Base Metabolic Cost</label><input id="cfg-base-cost" type="number" value="0.5" min="0" step="0.1" /></div>
+        <div class="cfg-row"><label>World Size (W × H)</label>
+          <span style="display:flex;gap:3px">
+            <input id="cfg-w" type="number" value="100" min="20" max="400" style="width:52px" />
+            <input id="cfg-h" type="number" value="100" min="20" max="400" style="width:52px" />
+          </span>
+        </div>
+      </div>
+
+      <div class="cfg-card">
+        <h4>Traits &amp; Steering</h4>
+        <div class="cfg-row"><label>Speed Min / Max</label>
+          <span style="display:flex;gap:3px">
+            <input id="cfg-spd-min" type="number" value="0.5" step="0.1" min="0.1" style="width:52px" />
+            <input id="cfg-spd-max" type="number" value="2.5" step="0.1" min="0.1" style="width:52px" />
+          </span>
+        </div>
+        <div class="cfg-row"><label>Move Cost Min / Max</label>
+          <span style="display:flex;gap:3px">
+            <input id="cfg-cost-min" type="number" value="0.2" step="0.1" min="0" style="width:52px" />
+            <input id="cfg-cost-max" type="number" value="1.2" step="0.1" min="0" style="width:52px" />
+          </span>
+        </div>
+        <div class="cfg-row"><label>Sensory Min / Max</label>
+          <span style="display:flex;gap:3px">
+            <input id="cfg-sen-min" type="number" value="8" step="1" min="1" style="width:52px" />
+            <input id="cfg-sen-max" type="number" value="32" step="1" min="1" style="width:52px" />
+          </span>
+        </div>
+        <div class="cfg-row"><label>Steering Gain</label><input id="cfg-steer" type="number" value="0.8" step="0.1" min="0" /></div>
+        <div class="cfg-row"><label>Max Turn Rate (rad)</label><input id="cfg-turn" type="number" value="0.7854" step="0.05" min="0.05" /></div>
+      </div>
+    </div>
+    <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;align-items:center;">
+      <span class="cfg-note" style="margin:0">Changes apply on Reset / new run.</span>
+      <button id="btn-apply-cfg" class="primary">Apply &amp; Reset</button>
+    </div>
+  </section>
+
+  <main>
+    <!-- Left: World View -->
+    <section class="world-card">
+      <div class="world-head">
+        <span style="font-weight:600">Toroidal World <span id="world-dim" class="mono" style="color:var(--text-muted);font-weight:400">100×100</span></span>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--normal)"></i>NORMAL (+10)</span>
+          <span><i class="dot" style="background:var(--poison)"></i>POISON (-20)</span>
+          <span><i class="dot" style="background:var(--premium)"></i>PREMIUM (+40)</span>
+          <span><i class="dot" style="background:var(--pass)"></i>PASS Event</span>
+        </div>
+      </div>
+      <div class="world-wrap">
+        <canvas id="world-canvas"></canvas>
+        <div id="last-pass-pill" class="overlay-pill"></div>
+      </div>
+      <div class="status-bar">
+        <span>Click any organism to inspect its lifetime, sensors, and encounter history.</span>
+        <span class="mono" id="status-tick">Tick 0 / 1500</span>
+      </div>
+    </section>
+
+    <!-- Right: Analytics Panel -->
+    <aside class="panel-card">
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="tab-overview">Overview</button>
+        <button class="tab-btn" data-tab="tab-learning">Learning &amp; Decisions</button>
+        <button class="tab-btn" data-tab="tab-focus">Organism Focus</button>
+      </nav>
+
+      <!-- Tab 1: Overview -->
+      <div id="tab-overview" class="tab-pane active">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Alive</div><div class="kpi-val" id="kpi-alive">0</div></div>
+          <div class="kpi"><div class="kpi-label">Deaths</div><div class="kpi-val" id="kpi-deaths">0</div></div>
+          <div class="kpi"><div class="kpi-label">Avg Lifespan</div><div class="kpi-val" id="kpi-life">0.0</div></div>
+          <div class="kpi"><div class="kpi-label">PASS Events</div><div class="kpi-val c-pass" id="kpi-passes">0</div></div>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><span>Survival Curve</span><span class="mono" style="color:var(--text-muted)">Living Count</span></div>
+          <div class="chart-box"><canvas id="survival-canvas" class="chart-canvas"></canvas></div>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><span>Outcome &amp; Trait Summary</span></div>
+          <table class="data-table">
+            <thead>
+              <tr><th>Group</th><th>Count</th><th>Lifespan</th><th>Speed</th><th>Cost</th><th>Sensory</th></tr>
+            </thead>
+            <tbody id="outcome-table-body"></tbody>
+          </table>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><span>Food Consumption Distribution</span></div>
+          <div id="food-histogram" class="hist-list"></div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Learning & Decisions -->
+      <div id="tab-learning" class="tab-pane">
+        <div class="section">
+          <div class="section-head">
+            <span>Mean Learned Value V(C)</span>
+            <div class="chart-legend">
+              <span class="c-normal">NORM</span>
+              <span class="c-poison">POIS</span>
+              <span class="c-premium">PREM</span>
+            </div>
+          </div>
+          <div style="font-size:10.5px;color:var(--text-muted);display:flex;gap:14px;">
+            <span>&#9473; Living Population Mean</span>
+            <span>&#9476;&#9476; Original Population Mean</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="learned-canvas" class="chart-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <span>Logistic Policy P(Consume | V)</span>
+            <span class="mono" id="policy-params">v_th=-10, &tau;=2.5</span>
+          </div>
+          <div style="font-size:10px;color:var(--text-muted);display:flex;gap:12px;">
+            <span>&#9679; Living Population Mean</span>
+            <span>&#9675; Original Population Mean</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="policy-canvas" class="chart-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><span>Consume vs. Pass by Category</span></div>
+          <div style="overflow-x:auto">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Consume</th>
+                  <th>Pass</th>
+                  <th>Cons %</th>
+                  <th>Pass %</th>
+                  <th>Living Population Mean</th>
+                  <th>Original Population Mean</th>
+                </tr>
+              </thead>
+              <tbody id="cat-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><span>Recent PASS Events</span><span class="mono" id="pass-list-count">0</span></div>
+          <div id="pass-events-list" class="pass-list">
+            <div style="font-size:11px;color:var(--text-muted);padding:6px">No PASS events yet.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Organism Focus -->
+      <div id="tab-focus" class="tab-pane">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label for="foc-select" style="font-size:11.5px;font-weight:600;color:var(--text-muted);white-space:nowrap;">Select Organism</label>
+          <select id="foc-select" style="flex:1;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--text);">
+            <option value="">— Choose organism —</option>
+          </select>
+        </div>
+        <div id="foc-empty" style="color:var(--text-muted);font-size:12px;padding:10px 0;">
+          Choose an organism above, click any organism on the world canvas, or click a PASS event to inspect its traits, learned values, energy curve, and encounter log.
+        </div>
+        <div id="foc-content" style="display:none;flex-direction:column;gap:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <strong id="foc-title" style="font-size:14px">Organism #0</strong>
+              <span id="foc-status" class="brand-badge" style="margin-left:6px">ALIVE</span>
+            </div>
+            <button id="btn-clear-focus">Clear</button>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Energy</div><div class="kpi-val" id="foc-energy">100.0</div></div>
+            <div class="kpi"><div class="kpi-label">Food Eaten</div><div class="kpi-val" id="foc-food">0</div></div>
+            <div class="kpi"><div class="kpi-label">Speed</div><div class="kpi-val" id="foc-spd">0.00</div></div>
+            <div class="kpi"><div class="kpi-label">Sensory</div><div class="kpi-val" id="foc-sen">0.0</div></div>
+          </div>
+          <div class="section">
+            <div class="section-head"><span>Energy History</span></div>
+            <div class="chart-box" style="height:120px"><canvas id="energy-canvas" class="chart-canvas"></canvas></div>
+          </div>
+          <div class="section">
+            <div class="section-head"><span>Category Learned Values</span></div>
+            <div id="foc-learned-cards" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+          <div class="section">
+            <div class="section-head"><span>Encounter Log</span><span class="mono" id="foc-enc-count">0 events</span></div>
+            <div style="max-height:170px;overflow-y:auto;">
+              <table class="data-table">
+                <thead><tr><th>Tick</th><th>Cat</th><th>Dec</th><th>p</th><th>ΔE</th><th>V_after</th></tr></thead>
+                <tbody id="foc-enc-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div class="export-group">
+      <button id="btn-pick-dir">Set Output Folder</button>
+      <button id="btn-save-run" class="primary">Save run_42/</button>
+      <button id="btn-copy-cfg">Copy config.json</button>
+      <button id="btn-dl-summary">summary.json</button>
+      <button id="btn-dl-enc">encounters.csv</button>
+      <button id="btn-dl-metrics">metrics.csv</button>
+      <button id="btn-dl-org">organisms.csv</button>
+    </div>
+    <span id="toast" class="toast"></span>
+  </footer>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const CATEGORIES = ["NORMAL", "POISON", "PREMIUM"];
+      const CAT_COLOR = { NORMAL: "#059669", POISON: "#dc2626", PREMIUM: "#d97706" };
+      const FOOD_BINS = ["0", "1", "2", "3", "4-5", "6-10", "11-15", "16-20", "21+"];
+
+      // Seeded deterministic PRNG (Mulberry32)
+      class SeededRNG {
+        constructor(seed) { this.state = (seed >>> 0) || 1; }
+        next() {
+          let t = (this.state += 0x6d2b79f5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        }
+        uniform(min, max) { return min + (max - min) * this.next(); }
+        weightedChoice(items, weights) {
+          const total = weights.reduce((a, b) => a + b, 0);
+          let r = this.next() * total;
+          for (let i = 0; i < items.length; i++) {
+            r -= weights[i];
+            if (r <= 0) return items[i];
+          }
+          return items[items.length - 1];
+        }
+      }
+
+      function wrapPos(x, y, w, h) {
+        return { x: ((x % w) + w) % w, y: ((y % h) + h) % h };
+      }
+
+      function toroidalDelta(ax, ay, bx, by, w, h) {
+        let dx = bx - ax;
+        let dy = by - ay;
+        if (dx > w / 2) dx -= w;
+        else if (dx < -w / 2) dx += w;
+        if (dy > h / 2) dy -= h;
+        else if (dy < -h / 2) dy += h;
+        return { dx, dy };
+      }
+
+      function toroidalDist(ax, ay, bx, by, w, h) {
+        const { dx, dy } = toroidalDelta(ax, ay, bx, by, w, h);
+        return Math.hypot(dx, dy);
+      }
+
+      function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+      function average(arr) {
+        if (!arr.length) return 0;
+        let s = 0;
+        for (let i = 0; i < arr.length; i++) s += arr[i];
+        return s / arr.length;
+      }
+
+      class GenesisSimulation {
+        static consumeProbability(value, vThresh = -10.0, tau = 2.5) {
+          if (value >= 0) return 1.0;
+          return 1.0 / (1.0 + Math.exp(-(value - vThresh) / tau));
+        }
+
+        constructor(config) {
+          this.config = config;
+          this.rng = new SeededRNG(config.randomSeed);
+          this.tick = 0;
+          this.nextFoodId = 0;
+          this.foods = [];
+          this.organisms = [];
+          this.encounters = [];
+          this.passEvents = [];
+          this.metrics = [];
+          this.effects = [];
+          this.lastPass = null;
+          this.catDecisions = {
+            NORMAL: { consume: 0, pass: 0 },
+            POISON: { consume: 0, pass: 0 },
+            PREMIUM: { consume: 0, pass: 0 },
+          };
+
+          this._fillFood();
+          this._createPopulation();
+          this._recordMetric({ NORMAL: 0, POISON: 0, PREMIUM: 0 }, { NORMAL: 0, POISON: 0, PREMIUM: 0 }, 0);
+        }
+
+        _spawnFood() {
+          const c = this.config;
+          const weights = CATEGORIES.map((cat) => c.categoryProbabilities[cat]);
+          const category = this.rng.weightedChoice(CATEGORIES, weights);
+          const food = {
+            id: this.nextFoodId++,
+            x: this.rng.uniform(0, c.worldWidth),
+            y: this.rng.uniform(0, c.worldHeight),
+            category,
+            energy: c.categoryEnergy[category],
+          };
+          return food;
+        }
+
+        _fillFood() {
+          while (this.foods.length < this.config.foodCount) {
+            this.foods.push(this._spawnFood());
+          }
+        }
+
+        _createPopulation() {
+          const c = this.config;
+          for (let id = 0; id < c.populationSize; id++) {
+            const x = this.rng.uniform(0, c.worldWidth);
+            const y = this.rng.uniform(0, c.worldHeight);
+            const heading = this.rng.uniform(-Math.PI, Math.PI);
+            this.organisms.push({
+              id,
+              x, y, heading,
+              initialX: x, initialY: y, initialHeading: heading,
+              energy: c.startingEnergy,
+              alive: true,
+              deathTick: null,
+              foodConsumedCount: 0,
+              totalEnergyGained: 0,
+              totalEnergySpent: 0,
+              totalNegativeConsequence: 0,
+              traits: {
+                movementSpeed: this.rng.uniform(c.minSpeed, c.maxSpeed),
+                movementEnergyCost: this.rng.uniform(c.minMovementCost, c.maxMovementCost),
+                sensoryRange: this.rng.uniform(c.minSensoryRange, c.maxSensoryRange),
+              },
+              learnedValues: { NORMAL: 0, POISON: 0, PREMIUM: 0 },
+              categoryIntake: { NORMAL: 0, POISON: 0, PREMIUM: 0 },
+              trail: [{ x, y }],
+              energyHistory: [{ tick: 0, energy: c.startingEnergy }],
+              encounters: [],
+            });
+          }
+        }
+
+        _signalAt(px, py, sensoryRange) {
+          const c = this.config;
+          let sig = 0;
+          for (let i = 0; i < this.foods.length; i++) {
+            const f = this.foods[i];
+            const d = toroidalDist(px, py, f.x, f.y, c.worldWidth, c.worldHeight);
+            if (d <= sensoryRange) sig += Math.max(0, 1 - d / sensoryRange);
+          }
+          return sig;
+        }
+
+        _recordMetric(passes, consumed, deaths) {
+          const alive = this.organisms.filter((o) => o.alive);
+          const nAlive = alive.length;
+          const nInitial = this.organisms.length;
+          const meanV = {};
+          const meanVAll = {};
+          for (const cat of CATEGORIES) {
+            meanV[cat] = nAlive ? alive.reduce((s, o) => s + o.learnedValues[cat], 0) / nAlive : null;
+            meanVAll[cat] = nInitial ? this.organisms.reduce((s, o) => s + o.learnedValues[cat], 0) / nInitial : null;
+          }
+          this.metrics.push({
+            tick: this.tick,
+            livingCount: nAlive,
+            deaths,
+            passes: { ...passes },
+            consumed: { ...consumed },
+            meanV,
+            meanVAll,
+          });
+        }
+
+        step() {
+          const c = this.config;
+          if (this.tick >= c.maxTicks) return { passTriggered: null };
+          const living = this.organisms.filter((o) => o.alive);
+          if (!living.length) return { passTriggered: null };
+
+          // 1. Sense & 2. Decide
+          const actions = new Map();
+          for (const o of living) {
+            const lp = wrapPos(
+              o.x + c.sensorOffset * Math.cos(o.heading + c.sensorAngle),
+              o.y + c.sensorOffset * Math.sin(o.heading + c.sensorAngle),
+              c.worldWidth, c.worldHeight
+            );
+            const rp = wrapPos(
+              o.x + c.sensorOffset * Math.cos(o.heading - c.sensorAngle),
+              o.y + c.sensorOffset * Math.sin(o.heading - c.sensorAngle),
+              c.worldWidth, c.worldHeight
+            );
+            const sL = this._signalAt(lp.x, lp.y, o.traits.sensoryRange);
+            const sR = this._signalAt(rp.x, rp.y, o.traits.sensoryRange);
+            const delta = clamp(c.steeringGain * (sL - sR), -c.maxTurnRate, c.maxTurnRate);
+            actions.set(o.id, delta);
+          }
+
+          // 3. Move & 4. Apply metabolism
+          for (const o of living) {
+            o.heading += actions.get(o.id);
+            const next = wrapPos(
+              o.x + o.traits.movementSpeed * Math.cos(o.heading),
+              o.y + o.traits.movementSpeed * Math.sin(o.heading),
+              c.worldWidth, c.worldHeight
+            );
+            o.x = next.x; o.y = next.y;
+            o.trail.push({ x: o.x, y: o.y });
+            if (o.trail.length > 45) o.trail.shift();
+
+            const cost = c.baseMetabolicCost + o.traits.movementEnergyCost;
+            o.energy -= cost;
+            o.totalEnergySpent += cost;
+          }
+
+          // 5. Resolve food encounters simultaneously
+          const passes = { NORMAL: 0, POISON: 0, PREMIUM: 0 };
+          const consumed = { NORMAL: 0, POISON: 0, PREMIUM: 0 };
+          const consumedFoodIds = new Set();
+          const tieTol = 1e-12;
+          const eligible = this.organisms.filter((o) => o.alive && o.energy >= 0);
+          let passTriggered = null;
+
+          for (const food of this.foods) {
+            const candidates = [];
+            for (const o of eligible) {
+              const d = toroidalDist(o.x, o.y, food.x, food.y, c.worldWidth, c.worldHeight);
+              if (d <= c.consumptionRadius) candidates.push({ d, id: o.id, o });
+            }
+            candidates.sort((a, b) => a.d - b.d || a.id - b.id);
+
+            let i = 0;
+            while (i < candidates.length) {
+              const tierDist = candidates[i].d;
+              const tier = [];
+              while (i < candidates.length && Math.abs(candidates[i].d - tierDist) <= tieTol) {
+                tier.push(candidates[i++]);
+              }
+              const decisions = tier.map(({ d, o }) => {
+                const vBefore = o.learnedValues[food.category];
+                const p = GenesisSimulation.consumeProbability(vBefore, c.vThresh, c.tau);
+                const decision = p >= 1.0 || this.rng.next() < p ? "CONSUME" : "PASS";
+                if (decision === "PASS") passes[food.category]++;
+                return { d, o, vBefore, p, decision };
+              });
+
+              const consumers = decisions.filter((x) => x.decision === "CONSUME");
+              if (consumers.length) {
+                const share = c.categoryEnergy[food.category] / consumers.length;
+                for (const item of decisions) {
+                  const delta = item.decision === "CONSUME" ? share : 0;
+                  item.o.energy += delta;
+                  if (item.decision === "CONSUME") {
+                    item.o.foodConsumedCount++;
+                    this.catDecisions[food.category].consume++;
+                    this.effects.push({
+                      type: "CONSUME", category: food.category,
+                      x: food.x, y: food.y, ox: item.o.x, oy: item.o.y,
+                      age: 0, maxAge: 42, orgId: item.o.id,
+                    });
+                  } else {
+                    this.catDecisions[food.category].pass++;
+                    const ev = {
+                      tick: this.tick + 1, orgId: item.o.id, foodId: food.id,
+                      category: food.category, x: item.o.x, y: item.o.y, fx: food.x, fy: food.y,
+                      pConsume: item.p, vBefore: item.vBefore,
+                    };
+                    this.passEvents.unshift(ev);
+                    if (this.passEvents.length > 60) this.passEvents.pop();
+                    this.lastPass = ev;
+                    passTriggered = ev;
+                    this.effects.push({
+                      type: "PASS", category: food.category,
+                      x: food.x, y: food.y, ox: item.o.x, oy: item.o.y,
+                      age: 0, maxAge: 165, orgId: item.o.id,
+                    });
+                  }
+                  if (delta !== 0) {
+                    item.o.categoryIntake[food.category] += delta;
+                    consumed[food.category]++;
+                    if (delta > 0) item.o.totalEnergyGained += delta;
+                    else item.o.totalNegativeConsequence += delta;
+                    item.o.learnedValues[food.category] = item.vBefore + c.alpha * (delta - item.vBefore);
+                  }
+                  const rec = {
+                    tick: this.tick + 1, organism_id: item.o.id, food_id: food.id,
+                    category: food.category, distance: item.d, decision: item.decision,
+                    p_consume: item.p, v_before: item.vBefore, delta_e_received: delta,
+                    v_after: item.o.learnedValues[food.category], organism_energy_after: item.o.energy,
+                  };
+                  this.encounters.push(rec);
+                  item.o.encounters.push(rec);
+                }
+                consumedFoodIds.add(food.id);
+                break;
+              } else {
+                for (const item of decisions) {
+                  this.catDecisions[food.category].pass++;
+                  const ev = {
+                    tick: this.tick + 1, orgId: item.o.id, foodId: food.id,
+                    category: food.category, x: item.o.x, y: item.o.y, fx: food.x, fy: food.y,
+                    pConsume: item.p, vBefore: item.vBefore,
+                  };
+                  this.passEvents.unshift(ev);
+                  if (this.passEvents.length > 60) this.passEvents.pop();
+                  this.lastPass = ev;
+                  passTriggered = ev;
+                  this.effects.push({
+                    type: "PASS", category: food.category,
+                    x: food.x, y: food.y, ox: item.o.x, oy: item.o.y,
+                    age: 0, maxAge: 165, orgId: item.o.id,
+                  });
+                  const rec = {
+                    tick: this.tick + 1, organism_id: item.o.id, food_id: food.id,
+                    category: food.category, distance: item.d, decision: "PASS",
+                    p_consume: item.p, v_before: item.vBefore, delta_e_received: 0,
+                    v_after: item.vBefore, organism_energy_after: item.o.energy,
+                  };
+                  this.encounters.push(rec);
+                  item.o.encounters.push(rec);
+                }
+              }
+            }
+          }
+
+          if (consumedFoodIds.size) {
+            this.foods = this.foods.filter((f) => !consumedFoodIds.has(f.id));
+            for (let k = 0; k < consumedFoodIds.size; k++) this.foods.push(this._spawnFood());
+          }
+
+          // 6. Deaths
+          let deaths = 0;
+          for (const o of this.organisms) {
+            if (o.alive && o.energy <= 0) {
+              o.alive = false;
+              o.deathTick = this.tick + 1;
+              deaths++;
+            }
+            if (o.alive || o.deathTick === this.tick + 1) {
+              o.energyHistory.push({ tick: this.tick + 1, energy: o.energy });
+            }
+          }
+
+          this.tick++;
+          this._recordMetric(passes, consumed, deaths);
+          return { passTriggered };
+        }
+
+        summary() {
+          const all = this.organisms;
+          const survivors = all.filter((o) => o.alive);
+          const never = all.filter((o) => !o.alive && o.foodConsumedCount === 0);
+          const foundDied = all.filter((o) => !o.alive && o.foodConsumedCount > 0);
+          const life = (o) => (o.alive ? this.tick : o.deathTick ?? this.tick);
+          const dist = {};
+          FOOD_BINS.forEach((b) => (dist[b] = 0));
+          for (const o of all) {
+            const n = o.foodConsumedCount;
+            if (n === 0) dist["0"]++;
+            else if (n === 1) dist["1"]++;
+            else if (n === 2) dist["2"]++;
+            else if (n === 3) dist["3"]++;
+            else if (n <= 5) dist["4-5"]++;
+            else if (n <= 10) dist["6-10"]++;
+            else if (n <= 15) dist["11-15"]++;
+            else if (n <= 20) dist["16-20"]++;
+            else dist["21+"]++;
+          }
+          const grpStats = (grp) => ({
+            lifespan: average(grp.map(life)),
+            traits: {
+              movement_speed: average(grp.map((o) => o.traits.movementSpeed)),
+              movement_energy_cost: average(grp.map((o) => o.traits.movementEnergyCost)),
+              sensory_range: average(grp.map((o) => o.traits.sensoryRange)),
+            },
+            foraging: {
+              food_eaten: average(grp.map((o) => o.foodConsumedCount)),
+              energy_gained: average(grp.map((o) => o.totalEnergyGained)),
+              energy_spent: average(grp.map((o) => o.totalEnergySpent)),
+            },
+          });
+          return {
+            run: {
+              seed: this.config.randomSeed,
+              completed_ticks: this.tick,
+              total_organisms: all.length,
+              survivors: survivors.length,
+              deaths: all.length - survivors.length,
+            },
+            food_outcomes: {
+              never_found_food: never.length,
+              found_food_but_died: foundDied.length,
+              survived: survivors.length,
+            },
+            groups: {
+              all: grpStats(all),
+              survived: grpStats(survivors),
+              never_found_food: grpStats(never),
+              found_food_but_died: grpStats(foundDied),
+            },
+            food_distribution: dist,
+            category_decisions: this.catDecisions,
+          };
+        }
+      }
+
+      class Renderer {
+        constructor(canvases) {
+          this.c = canvases;
+        }
+
+        _prep(canvas) {
+          const rect = canvas.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const w = Math.max(1, Math.floor(rect.width * dpr));
+          const h = Math.max(1, Math.floor(rect.height * dpr));
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w; canvas.height = h;
+          }
+          const ctx = canvas.getContext("2d");
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          return { ctx, width: rect.width, height: rect.height };
+        }
+
+        renderWorld(sim, selectedId) {
+          const { ctx, width, height } = this._prep(this.c.world);
+          const sx = width / sim.config.worldWidth;
+          const sy = height / sim.config.worldHeight;
+
+          ctx.clearRect(0, 0, width, height);
+          ctx.strokeStyle = "#eef1f5";
+          ctx.lineWidth = 1;
+          for (let g = 10; g < sim.config.worldWidth; g += 10) {
+            ctx.beginPath(); ctx.moveTo(g * sx, 0); ctx.lineTo(g * sx, height); ctx.stroke();
+          }
+          for (let g = 10; g < sim.config.worldHeight; g += 10) {
+            ctx.beginPath(); ctx.moveTo(0, g * sy); ctx.lineTo(width, g * sy); ctx.stroke();
+          }
+
+          // Foods: NORMAL circle, POISON triangle, PREMIUM diamond
+          for (const f of sim.foods) {
+            const px = f.x * sx;
+            const py = f.y * sy;
+            ctx.fillStyle = CAT_COLOR[f.category];
+            if (f.category === "NORMAL") {
+              ctx.beginPath(); ctx.arc(px, py, 4.2, 0, Math.PI * 2); ctx.fill();
+            } else if (f.category === "POISON") {
+              ctx.beginPath();
+              ctx.moveTo(px, py - 5.2);
+              ctx.lineTo(px + 4.8, py + 4);
+              ctx.lineTo(px - 4.8, py + 4);
+              ctx.closePath();
+              ctx.fill();
+            } else {
+              ctx.beginPath();
+              ctx.moveTo(px, py - 5.6);
+              ctx.lineTo(px + 4.6, py);
+              ctx.lineTo(px, py + 5.6);
+              ctx.lineTo(px - 4.6, py);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          // Selected organism trail + sensory ring
+          const sel = selectedId !== null ? sim.organisms[selectedId] : null;
+          if (sel) {
+            ctx.strokeStyle = "rgba(29,78,216,0.35)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let i = 0; i < sel.trail.length; i++) {
+              const p = sel.trail[i];
+              if (i === 0) ctx.moveTo(p.x * sx, p.y * sy);
+              else {
+                const prev = sel.trail[i - 1];
+                if (Math.abs(p.x - prev.x) > sim.config.worldWidth / 2 || Math.abs(p.y - prev.y) > sim.config.worldHeight / 2) {
+                  ctx.moveTo(p.x * sx, p.y * sy);
+                } else {
+                  ctx.lineTo(p.x * sx, p.y * sy);
+                }
+              }
+            }
+            ctx.stroke();
+
+            if (sel.alive) {
+              ctx.strokeStyle = "rgba(29,78,216,0.22)";
+              ctx.setLineDash([4, 4]);
+              ctx.beginPath();
+              ctx.arc(sel.x * sx, sel.y * sy, sel.traits.sensoryRange * sx, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+          }
+
+          // Organisms
+          for (const o of sim.organisms) {
+            const px = o.x * sx;
+            const py = o.y * sy;
+            if (!o.alive) {
+              ctx.strokeStyle = "rgba(148,163,184,0.45)";
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(px - 2.5, py - 2.5); ctx.lineTo(px + 2.5, py + 2.5);
+              ctx.moveTo(px + 2.5, py - 2.5); ctx.lineTo(px - 2.5, py + 2.5);
+              ctx.stroke();
+              continue;
+            }
+            const isSel = o.id === selectedId;
+            const ratio = clamp(o.energy / Math.max(1, sim.config.startingEnergy), 0, 1.5);
+            const hue = clamp(ratio * 120, 0, 160);
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(o.heading);
+            ctx.fillStyle = isSel ? "#1d4ed8" : `hsl(${hue}, 65%, 42%)`;
+            ctx.beginPath();
+            ctx.moveTo(isSel ? 7 : 5, 0);
+            ctx.lineTo(isSel ? -5 : -3.5, isSel ? 4.5 : 3);
+            ctx.lineTo(isSel ? -5 : -3.5, isSel ? -4.5 : -3);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Effects (CONSUME & high-visibility PASS)
+          for (let i = sim.effects.length - 1; i >= 0; i--) {
+            const ef = sim.effects[i];
+            ef.age++;
+            const t = ef.age / ef.maxAge;
+            if (t >= 1) { sim.effects.splice(i, 1); continue; }
+            const fx = ef.x * sx;
+            const fy = ef.y * sy;
+            const ox = ef.ox * sx;
+            const oy = ef.oy * sy;
+
+            if (ef.type === "CONSUME") {
+              ctx.strokeStyle = CAT_COLOR[ef.category];
+              ctx.globalAlpha = 1 - t;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(fx, fy, 4 + t * 18, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.globalAlpha = 1;
+            } else {
+              const alpha = Math.max(0, 1 - t * t);
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              // Deflection tether (if not wrapped across world edge)
+              if (Math.abs(ef.x - ef.ox) < sim.config.worldWidth / 2 && Math.abs(ef.y - ef.oy) < sim.config.worldHeight / 2) {
+                ctx.strokeStyle = "#4f46e5";
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(fx, fy); ctx.stroke();
+                ctx.setLineDash([]);
+              }
+              // Double concentric dashed rings
+              ctx.strokeStyle = "#ffffff";
+              ctx.lineWidth = 4.5;
+              ctx.beginPath(); ctx.arc(fx, fy, 8 + t * 34, 0, Math.PI * 2); ctx.stroke();
+              ctx.strokeStyle = "#4f46e5";
+              ctx.lineWidth = 2.4;
+              ctx.setLineDash([6, 4]);
+              ctx.beginPath(); ctx.arc(fx, fy, 8 + t * 34, 0, Math.PI * 2); ctx.stroke();
+              ctx.beginPath(); ctx.arc(fx, fy, 4 + t * 20, 0, Math.PI * 2); ctx.stroke();
+              ctx.setLineDash([]);
+              // Floating callout pill
+              const label = `PASS ${ef.category} · #${ef.orgId}`;
+              ctx.font = "600 10.5px Inter, sans-serif";
+              const tw = ctx.measureText(label).width;
+              const bx = clamp(fx - tw / 2 - 7, 6, width - tw - 20);
+              const by = clamp(fy - 30 - t * 14, 6, height - 22);
+              ctx.fillStyle = "#4f46e5";
+              ctx.beginPath();
+              ctx.roundRect(bx, by, tw + 14, 18, 9);
+              ctx.fill();
+              ctx.fillStyle = "#ffffff";
+              ctx.fillText(label, bx + 7, by + 12.5);
+              ctx.restore();
+            }
+          }
+        }
+
+        renderSurvival(sim) {
+          const { ctx, width, height } = this._prep(this.c.survival);
+          ctx.clearRect(0, 0, width, height);
+          const pad = { l: 34, r: 10, t: 10, b: 22 };
+          const pw = width - pad.l - pad.r;
+          const ph = height - pad.t - pad.b;
+          const maxT = Math.max(10, sim.config.maxTicks);
+          const maxN = Math.max(1, sim.config.populationSize);
+
+          ctx.strokeStyle = "#e2e6ec";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ph); ctx.lineTo(pad.l + pw, pad.t + ph);
+          ctx.stroke();
+
+          ctx.fillStyle = "#64748b";
+          ctx.font = "10px JetBrains Mono, monospace";
+          ctx.fillText(String(maxN), 4, pad.t + 8);
+          ctx.fillText("0", 14, pad.t + ph);
+          ctx.fillText(String(maxT), pad.l + pw - 26, height - 6);
+
+          if (sim.metrics.length < 2) return;
+          ctx.strokeStyle = "#1d4ed8";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          sim.metrics.forEach((m, idx) => {
+            const x = pad.l + (m.tick / maxT) * pw;
+            const y = pad.t + ph - (m.livingCount / maxN) * ph;
+            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+
+        renderLearned(sim) {
+          const { ctx, width, height } = this._prep(this.c.learned);
+          ctx.clearRect(0, 0, width, height);
+          const pad = { l: 36, r: 10, t: 10, b: 22 };
+          const pw = width - pad.l - pad.r;
+          const ph = height - pad.t - pad.b;
+          const maxT = Math.max(10, sim.tick, 50);
+
+          let minY = -20, maxY = 20;
+          for (const m of sim.metrics) {
+            for (const cat of CATEGORIES) {
+              if (m.meanV[cat] !== null) { minY = Math.min(minY, m.meanV[cat]); maxY = Math.max(maxY, m.meanV[cat]); }
+              if (m.meanVAll && m.meanVAll[cat] !== null) { minY = Math.min(minY, m.meanVAll[cat]); maxY = Math.max(maxY, m.meanVAll[cat]); }
+            }
+          }
+          const rangeY = Math.max(1, maxY - minY);
+          const toY = (v) => pad.t + ph - ((v - minY) / rangeY) * ph;
+
+          ctx.strokeStyle = "#e2e6ec";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ph); ctx.lineTo(pad.l + pw, pad.t + ph);
+          ctx.stroke();
+
+          if (minY < 0 && maxY > 0) {
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath(); ctx.moveTo(pad.l, toY(0)); ctx.lineTo(pad.l + pw, toY(0)); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          ctx.fillStyle = "#64748b";
+          ctx.font = "10px JetBrains Mono, monospace";
+          ctx.fillText(maxY.toFixed(0), 4, pad.t + 8);
+          ctx.fillText(minY.toFixed(0), 4, pad.t + ph);
+
+          if (sim.metrics.length < 2) return;
+          for (const cat of CATEGORIES) {
+            // Solid: Living Population Mean
+            ctx.strokeStyle = CAT_COLOR[cat];
+            ctx.lineWidth = 2;
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            let started = false;
+            for (const m of sim.metrics) {
+              const v = m.meanV[cat];
+              if (v === null) { started = false; continue; }
+              const x = pad.l + (m.tick / maxT) * pw;
+              const y = toY(v);
+              if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Dashed: Original Population Mean
+            ctx.strokeStyle = CAT_COLOR[cat];
+            ctx.globalAlpha = 0.65;
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            started = false;
+            for (const m of sim.metrics) {
+              const v = m.meanVAll ? m.meanVAll[cat] : null;
+              if (v === null) { started = false; continue; }
+              const x = pad.l + (m.tick / maxT) * pw;
+              const y = toY(v);
+              if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        renderPolicy(sim) {
+          const { ctx, width, height } = this._prep(this.c.policy);
+          ctx.clearRect(0, 0, width, height);
+          const pad = { l: 34, r: 10, t: 10, b: 22 };
+          const pw = width - pad.l - pad.r;
+          const ph = height - pad.t - pad.b;
+          const minV = -25, maxV = 10;
+          const toX = (v) => pad.l + ((clamp(v, minV, maxV) - minV) / (maxV - minV)) * pw;
+          const toY = (p) => pad.t + ph - p * ph;
+
+          ctx.strokeStyle = "#e2e6ec";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ph); ctx.lineTo(pad.l + pw, pad.t + ph);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#4f46e5";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let i = 0; i <= 100; i++) {
+            const v = minV + (i / 100) * (maxV - minV);
+            const p = GenesisSimulation.consumeProbability(v, sim.config.vThresh, sim.config.tau);
+            if (i === 0) ctx.moveTo(toX(v), toY(p)); else ctx.lineTo(toX(v), toY(p));
+          }
+          ctx.stroke();
+
+          const latest = sim.metrics[sim.metrics.length - 1];
+          if (latest) {
+            for (const cat of CATEGORIES) {
+              const vAll = latest.meanVAll ? latest.meanVAll[cat] : null;
+              if (vAll !== null) {
+                const pAll = GenesisSimulation.consumeProbability(vAll, sim.config.vThresh, sim.config.tau);
+                ctx.fillStyle = "#ffffff";
+                ctx.strokeStyle = CAT_COLOR[cat];
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(toX(vAll), toY(pAll), 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+              }
+              const vLiv = latest.meanV[cat];
+              if (vLiv !== null) {
+                const pLiv = GenesisSimulation.consumeProbability(vLiv, sim.config.vThresh, sim.config.tau);
+                ctx.fillStyle = CAT_COLOR[cat];
+                ctx.beginPath(); ctx.arc(toX(vLiv), toY(pLiv), 4, 0, Math.PI * 2); ctx.fill();
+              }
+            }
+          }
+
+          ctx.fillStyle = "#64748b";
+          ctx.font = "10px JetBrains Mono, monospace";
+          ctx.fillText("100%", 2, pad.t + 8);
+          ctx.fillText("0%", 10, pad.t + ph);
+          ctx.fillText(String(minV), pad.l, height - 6);
+          ctx.fillText(String(maxV), pad.l + pw - 16, height - 6);
+        }
+
+        renderEnergy(org, maxTicks) {
+          const { ctx, width, height } = this._prep(this.c.energy);
+          ctx.clearRect(0, 0, width, height);
+          const pad = { l: 34, r: 10, t: 10, b: 18 };
+          const pw = width - pad.l - pad.r;
+          const ph = height - pad.t - pad.b;
+          const maxE = Math.max(120, ...org.energyHistory.map((h) => h.energy));
+          const maxT = Math.max(10, maxTicks);
+
+          ctx.strokeStyle = "#e2e6ec";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ph); ctx.lineTo(pad.l + pw, pad.t + ph);
+          ctx.stroke();
+
+          ctx.strokeStyle = org.alive ? "#059669" : "#dc2626";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          org.energyHistory.forEach((h, i) => {
+            const x = pad.l + (h.tick / maxT) * pw;
+            const y = pad.t + ph - (clamp(h.energy, 0, maxE) / maxE) * ph;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+      }
+
+      class AppController {
+        constructor() {
+          this.playing = false;
+          this.pauseOnPass = false;
+          this.selectedId = null;
+          this.outputDirHandle = null;
+          this.sim = null;
+          this.lastFrame = 0;
+          this._accum = 0;
+
+          this.renderer = new Renderer({
+            world: document.getElementById("world-canvas"),
+            survival: document.getElementById("survival-canvas"),
+            learned: document.getElementById("learned-canvas"),
+            policy: document.getElementById("policy-canvas"),
+            energy: document.getElementById("energy-canvas"),
+          });
+
+          this._buildStaticHistogram();
+          this._bindEvents();
+          this._updateProbReadout();
+          this.reset();
+          requestAnimationFrame((ts) => this._loop(ts));
+        }
+
+        _buildStaticHistogram() {
+          document.getElementById("food-histogram").innerHTML = FOOD_BINS.map((b) => `
+            <div class="hist-row">
+              <span class="hist-label">${b}</span>
+              <div class="hist-track"><div class="hist-fill" id="hb-${b}" style="width:0%"></div></div>
+              <span class="hist-count" id="hc-${b}">0</span>
+            </div>
+          `).join("");
+        }
+
+        _num(id, fallback) {
+          const v = parseFloat(document.getElementById(id).value);
+          return Number.isFinite(v) ? v : fallback;
+        }
+
+        _readConfig() {
+          const pn = Math.max(0, this._num("cfg-p-normal", 0.4));
+          const pp = Math.max(0, this._num("cfg-p-poison", 0.3));
+          const pr = Math.max(0, this._num("cfg-p-premium", 0.3));
+          const sum = pn + pp + pr || 1;
+          return {
+            worldWidth: Math.max(20, this._num("cfg-w", 100)),
+            worldHeight: Math.max(20, this._num("cfg-h", 100)),
+            populationSize: Math.max(1, Math.round(this._num("cfg-pop", 100))),
+            startingEnergy: Math.max(1, this._num("cfg-start-e", 100)),
+            foodCount: Math.max(0, Math.round(this._num("cfg-food-count", 25))),
+            consumptionRadius: Math.max(0.1, this._num("cfg-consume-rad", 1.0)),
+            categoryEnergy: {
+              NORMAL: this._num("cfg-e-normal", 10),
+              POISON: this._num("cfg-e-poison", -20),
+              PREMIUM: this._num("cfg-e-premium", 40),
+            },
+            categoryProbabilities: {
+              NORMAL: pn / sum,
+              POISON: pp / sum,
+              PREMIUM: pr / sum,
+            },
+            alpha: clamp(this._num("cfg-alpha", 0.3), 0, 1),
+            vThresh: this._num("cfg-vthresh", -10),
+            tau: Math.max(0.1, this._num("cfg-tau", 2.5)),
+            baseMetabolicCost: Math.max(0, this._num("cfg-base-cost", 0.5)),
+            minSpeed: Math.max(0.05, this._num("cfg-spd-min", 0.5)),
+            maxSpeed: Math.max(0.05, this._num("cfg-spd-max", 2.5)),
+            minMovementCost: Math.max(0, this._num("cfg-cost-min", 0.2)),
+            maxMovementCost: Math.max(0, this._num("cfg-cost-max", 1.2)),
+            minSensoryRange: Math.max(1, this._num("cfg-sen-min", 8)),
+            maxSensoryRange: Math.max(1, this._num("cfg-sen-max", 32)),
+            sensorOffset: 1.0,
+            sensorAngle: Math.PI / 4,
+            steeringGain: Math.max(0, this._num("cfg-steer", 0.8)),
+            maxTurnRate: Math.max(0.05, this._num("cfg-turn", Math.PI / 4)),
+            maxTicks: Math.max(1, Math.round(this._num("inp-ticks", 1500))),
+            randomSeed: Math.round(this._num("inp-seed", 42)),
+          };
+        }
+
+        _updateProbReadout() {
+          const pn = Math.max(0, this._num("cfg-p-normal", 0.4));
+          const pp = Math.max(0, this._num("cfg-p-poison", 0.3));
+          const pr = Math.max(0, this._num("cfg-p-premium", 0.3));
+          const s = pn + pp + pr || 1;
+          document.getElementById("prob-readout").textContent =
+            `Normalized: N ${((pn / s) * 100).toFixed(0)}% · Po ${((pp / s) * 100).toFixed(0)}% · Pr ${((pr / s) * 100).toFixed(0)}%`;
+        }
+
+        reset() {
+          this.playing = false;
+          document.getElementById("btn-play").textContent = "Play";
+          const cfg = this._readConfig();
+          this.sim = new GenesisSimulation(cfg);
+          this.selectedId = null;
+          this._populateOrganismSelect();
+          document.getElementById("world-dim").textContent = `${cfg.worldWidth}×${cfg.worldHeight}`;
+          document.getElementById("policy-params").textContent = `v_th=${cfg.vThresh}, τ=${cfg.tau}`;
+          document.getElementById("btn-save-run").textContent = `Save run_${cfg.randomSeed}/`;
+          this.render();
+        }
+
+        _populateOrganismSelect() {
+          const sel = document.getElementById("foc-select");
+          if (!sel || !this.sim) return;
+          const prev = this.selectedId !== null ? String(this.selectedId) : "";
+          sel.innerHTML = `<option value="">— Choose organism —</option>` +
+            this.sim.organisms.map((o) => {
+              const status = o.alive ? "ALIVE" : `DEAD@${o.deathTick}`;
+              return `<option value="${o.id}">#${o.id} (${status} · food ${o.foodConsumedCount})</option>`;
+            }).join("");
+          sel.value = prev;
+        }
+
+        _toast(msg) {
+          const el = document.getElementById("toast");
+          el.textContent = msg;
+          clearTimeout(this._toastTimer);
+          this._toastTimer = setTimeout(() => { el.textContent = ""; }, 3500);
+        }
+
+        _bindEvents() {
+          document.getElementById("btn-play").addEventListener("click", () => {
+            this.playing = !this.playing;
+            document.getElementById("btn-play").textContent = this.playing ? "Pause" : "Play";
+          });
+          document.getElementById("btn-step").addEventListener("click", () => {
+            this.playing = false;
+            document.getElementById("btn-play").textContent = "Play";
+            this.sim.step();
+            document.getElementById("status-tick").textContent = `Tick ${this.sim.tick} / ${this.sim.config.maxTicks}`;
+            this.render();
+          });
+          document.getElementById("btn-reset").addEventListener("click", () => this.reset());
+          document.getElementById("btn-apply-cfg").addEventListener("click", () => {
+            this.reset();
+            this._toast("Config applied & world reset");
+          });
+          document.getElementById("btn-config").addEventListener("click", (e) => {
+            const d = document.getElementById("config-drawer");
+            d.classList.toggle("open");
+            e.target.classList.toggle("active", d.classList.contains("open"));
+          });
+          document.getElementById("btn-pause-pass").addEventListener("click", (e) => {
+            this.pauseOnPass = !this.pauseOnPass;
+            e.target.classList.toggle("active", this.pauseOnPass);
+          });
+          document.getElementById("inp-speed").addEventListener("input", (e) => {
+            document.getElementById("speed-label").textContent = `${e.target.value} t/s`;
+          });
+
+          // Tabs
+          document.querySelectorAll(".tab-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+              document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+              btn.classList.add("active");
+              document.getElementById(btn.dataset.tab).classList.add("active");
+              this.render();
+            });
+          });
+
+          // Probability live readout
+          ["cfg-p-normal", "cfg-p-poison", "cfg-p-premium"].forEach((id) => {
+            document.getElementById(id).addEventListener("input", () => this._updateProbReadout());
+          });
+
+          // Click organism on world canvas
+          document.getElementById("world-canvas").addEventListener("click", (e) => {
+            const rect = e.target.getBoundingClientRect();
+            const wx = ((e.clientX - rect.left) / rect.width) * this.sim.config.worldWidth;
+            const wy = ((e.clientY - rect.top) / rect.height) * this.sim.config.worldHeight;
+            let best = null;
+            let bestD = 4.0;
+            for (const o of this.sim.organisms) {
+              const d = toroidalDist(wx, wy, o.x, o.y, this.sim.config.worldWidth, this.sim.config.worldHeight);
+              if (d < bestD) { bestD = d; best = o.id; }
+            }
+            if (best !== null) {
+              this.selectedId = best;
+              document.querySelector('[data-tab="tab-focus"]').click();
+            }
+          });
+
+          document.getElementById("btn-clear-focus").addEventListener("click", () => {
+            this.selectedId = null;
+            document.getElementById("foc-select").value = "";
+            this.render();
+          });
+
+          document.getElementById("foc-select").addEventListener("change", (e) => {
+            const val = e.target.value;
+            this.selectedId = val === "" ? null : Number(val);
+            this.render();
+          });
+
+          // Exports
+          document.getElementById("btn-pick-dir").addEventListener("click", () => this._pickOutputDir());
+          document.getElementById("btn-save-run").addEventListener("click", () => this._saveRunToFolder());
+          document.getElementById("btn-copy-cfg").addEventListener("click", () => this._copyConfig());
+          document.getElementById("btn-dl-summary").addEventListener("click", () =>
+            this._download(`run_${this.sim.config.randomSeed}_summary.json`, this._buildSummaryJSON(), "application/json")
+          );
+          document.getElementById("btn-dl-enc").addEventListener("click", () =>
+            this._download(`run_${this.sim.config.randomSeed}_encounters.csv`, this._buildEncountersCSV(), "text/csv")
+          );
+          document.getElementById("btn-dl-metrics").addEventListener("click", () =>
+            this._download(`run_${this.sim.config.randomSeed}_metrics.csv`, this._buildMetricsCSV(), "text/csv")
+          );
+          document.getElementById("btn-dl-org").addEventListener("click", () =>
+            this._download(`run_${this.sim.config.randomSeed}_organisms.csv`, this._buildOrganismsCSV(), "text/csv")
+          );
+
+          window.addEventListener("resize", () => this.render());
+        }
+
+        _loop(ts = 0) {
+          if (!this.lastFrame) this.lastFrame = ts;
+          const dt = Math.min(0.1, (ts - this.lastFrame) / 1000);
+          this.lastFrame = ts;
+
+          if (this.playing) {
+            const tps = parseInt(document.getElementById("inp-speed").value, 10) || 1;
+            this._accum += dt * tps;
+            const steps = Math.floor(this._accum);
+            this._accum -= steps;
+            for (let i = 0; i < steps; i++) {
+              const res = this.sim.step();
+              if (this.pauseOnPass && res.passTriggered) {
+                this.playing = false;
+                this._accum = 0;
+                document.getElementById("btn-play").textContent = "Play";
+                this.selectedId = res.passTriggered.orgId;
+                this._toast(`Paused on PASS ${res.passTriggered.category} by #${res.passTriggered.orgId}`);
+                break;
+              }
+              if (this.sim.tick >= this.sim.config.maxTicks || this.sim.organisms.every((o) => !o.alive)) {
+                this.playing = false;
+                this._accum = 0;
+                document.getElementById("btn-play").textContent = "Play";
+                break;
+              }
+            }
+          } else {
+            this._accum = 0;
+          }
+          this.render();
+          requestAnimationFrame((nextTs) => this._loop(nextTs));
+        }
+
+        render() {
+          if (!this.sim) return;
+          const sum = this.sim.summary();
+          document.getElementById("status-tick").textContent = `Tick ${this.sim.tick} / ${this.sim.config.maxTicks}`;
+          document.getElementById("kpi-alive").textContent = sum.run.survivors;
+          document.getElementById("kpi-deaths").textContent = sum.run.deaths;
+          document.getElementById("kpi-life").textContent = sum.groups.all.lifespan.toFixed(1);
+          document.getElementById("kpi-passes").textContent =
+            sum.category_decisions.NORMAL.pass + sum.category_decisions.POISON.pass + sum.category_decisions.PREMIUM.pass;
+
+          // Outcome table
+          const rows = [
+            ["All", sum.run.total_organisms, sum.groups.all],
+            ["Survivors", sum.food_outcomes.survived, sum.groups.survived],
+            ["Found, died", sum.food_outcomes.found_food_but_died, sum.groups.found_food_but_died],
+            ["Never found", sum.food_outcomes.never_found_food, sum.groups.never_found_food],
+          ];
+          document.getElementById("outcome-table-body").innerHTML = rows.map(([label, cnt, g]) => `
+            <tr>
+              <td>${label}</td><td>${cnt}</td><td>${g.lifespan.toFixed(1)}</td>
+              <td>${g.traits.movement_speed.toFixed(2)}</td>
+              <td>${g.traits.movement_energy_cost.toFixed(2)}</td>
+              <td>${g.traits.sensory_range.toFixed(1)}</td>
+            </tr>
+          `).join("");
+
+          // Histogram
+          const maxBin = Math.max(1, ...Object.values(sum.food_distribution));
+          for (const b of FOOD_BINS) {
+            const v = sum.food_distribution[b];
+            document.getElementById(`hb-${b}`).style.width = `${(v / maxBin) * 100}%`;
+            document.getElementById(`hc-${b}`).textContent = v;
+          }
+
+          // Category decisions table with Living Population Mean & Original Population Mean
+          const latestM = this.sim.metrics[this.sim.metrics.length - 1];
+          document.getElementById("cat-table-body").innerHTML = CATEGORIES.map((c) => {
+            const s = sum.category_decisions[c];
+            const t = s.consume + s.pass;
+            const cPct = t ? `${((s.consume / t) * 100).toFixed(1)}%` : "0.0%";
+            const pPct = t ? `${((s.pass / t) * 100).toFixed(1)}%` : "0.0%";
+            const mv = latestM && latestM.meanV[c] !== null ? latestM.meanV[c].toFixed(2) : "—";
+            const mvAll = latestM && latestM.meanVAll && latestM.meanVAll[c] !== null ? latestM.meanVAll[c].toFixed(2) : "—";
+            return `
+              <tr>
+                <td class="c-${c.toLowerCase()}" style="font-weight:600">${c}</td>
+                <td>${s.consume}</td>
+                <td>${s.pass}</td>
+                <td>${cPct}</td>
+                <td>${pPct}</td>
+                <td>${mv}</td>
+                <td>${mvAll}</td>
+              </tr>
+            `;
+          }).join("");
+
+          // Last PASS overlay pill
+          const pill = document.getElementById("last-pass-pill");
+          if (this.sim.lastPass) {
+            const lp = this.sim.lastPass;
+            pill.classList.add("show");
+            pill.innerHTML = `<span class="dot" style="background:${CAT_COLOR[lp.category]}"></span><strong>Last PASS:</strong> <span class="mono">t=${lp.tick} · #${lp.orgId} · ${lp.category}</span>`;
+          } else {
+            pill.classList.remove("show");
+          }
+
+          // Recent PASS list
+          document.getElementById("pass-list-count").textContent = this.sim.passEvents.length;
+          const pList = document.getElementById("pass-events-list");
+          if (this.sim.passEvents.length) {
+            pList.innerHTML = this.sim.passEvents.slice(0, 25).map((ev, i) => `
+              <div class="pass-item" data-pass-idx="${i}">
+                <span><strong class="c-${ev.category.toLowerCase()}">${ev.category}</strong> · Org #${ev.orgId}</span>
+                <span class="mono">t=${ev.tick} · p=${(ev.pConsume * 100).toFixed(1)}%</span>
+              </div>
+            `).join("");
+            pList.querySelectorAll(".pass-item").forEach((el) => {
+              el.addEventListener("click", () => {
+                const ev = this.sim.passEvents[Number(el.dataset.passIdx)];
+                if (!ev) return;
+                this.selectedId = ev.orgId;
+                this.sim.effects.push({
+                  type: "PASS", category: ev.category, x: ev.fx, y: ev.fy,
+                  ox: ev.x, oy: ev.y, age: 0, maxAge: 140, orgId: ev.orgId,
+                });
+                document.querySelector('[data-tab="tab-focus"]').click();
+              });
+            });
+          } else {
+            pList.innerHTML = `<div style="font-size:11px;color:var(--text-muted);padding:6px">No PASS events yet.</div>`;
+          }
+
+          // Organism Focus
+          const focSelect = document.getElementById("foc-select");
+          if (focSelect) {
+            const targetVal = this.selectedId !== null ? String(this.selectedId) : "";
+            if (focSelect.value !== targetVal) focSelect.value = targetVal;
+          }
+          const focEmpty = document.getElementById("foc-empty");
+          const focContent = document.getElementById("foc-content");
+          if (this.selectedId !== null && this.sim.organisms[this.selectedId]) {
+            const o = this.sim.organisms[this.selectedId];
+            focEmpty.style.display = "none";
+            focContent.style.display = "flex";
+            document.getElementById("foc-title").textContent = `Organism #${o.id}`;
+            document.getElementById("foc-status").textContent = o.alive ? "ALIVE" : `DEAD @ t=${o.deathTick}`;
+            document.getElementById("foc-energy").textContent = o.energy.toFixed(1);
+            document.getElementById("foc-food").textContent = o.foodConsumedCount;
+            document.getElementById("foc-spd").textContent = o.traits.movementSpeed.toFixed(2);
+            document.getElementById("foc-sen").textContent = o.traits.sensoryRange.toFixed(1);
+
+            document.getElementById("foc-learned-cards").innerHTML = CATEGORIES.map((c) => {
+              const v = o.learnedValues[c];
+              const p = GenesisSimulation.consumeProbability(v, this.sim.config.vThresh, this.sim.config.tau);
+              return `
+                <div class="learned-card">
+                  <div class="learned-card-top">
+                    <span class="c-${c.toLowerCase()}" style="font-weight:600">${c}</span>
+                    <span class="mono">V=${v.toFixed(2)} &middot; P=${(p * 100).toFixed(1)}%</span>
+                  </div>
+                  <div class="prob-track">
+                    <div class="prob-fill seg-${c.toLowerCase()}" style="width:${(p * 100).toFixed(1)}%"></div>
+                  </div>
+                </div>
+              `;
+            }).join("");
+
+            document.getElementById("foc-enc-count").textContent = `${o.encounters.length} events`;
+            document.getElementById("foc-enc-body").innerHTML = o.encounters.slice(-40).reverse().map((r) => `
+              <tr>
+                <td>${r.tick}</td>
+                <td class="c-${r.category.toLowerCase()}">${r.category.slice(0, 4)}</td>
+                <td class="${r.decision === "PASS" ? "c-pass" : ""}">${r.decision}</td>
+                <td>${(r.p_consume * 100).toFixed(0)}%</td>
+                <td>${r.delta_e_received >= 0 ? "+" : ""}${r.delta_e_received.toFixed(1)}</td>
+                <td>${r.v_after.toFixed(2)}</td>
+              </tr>
+            `).join("");
+            this.renderer.renderEnergy(o, this.sim.config.maxTicks);
+          } else {
+            focEmpty.style.display = "block";
+            focContent.style.display = "none";
+          }
+
+          this.renderer.renderWorld(this.sim, this.selectedId);
+          this.renderer.renderSurvival(this.sim);
+          this.renderer.renderLearned(this.sim);
+          this.renderer.renderPolicy(this.sim);
+        }
+
+        _buildConfigJSON() {
+          const c = this.sim.config;
+          return JSON.stringify({
+            world_width: c.worldWidth,
+            world_height: c.worldHeight,
+            population_size: c.populationSize,
+            starting_energy: c.startingEnergy,
+            food_count: c.foodCount,
+            category_energy: c.categoryEnergy,
+            category_probabilities: c.categoryProbabilities,
+            alpha: c.alpha,
+            v_thresh: c.vThresh,
+            tau: c.tau,
+            consumption_radius: c.consumptionRadius,
+            base_metabolic_cost: c.baseMetabolicCost,
+            min_speed: c.minSpeed,
+            max_speed: c.maxSpeed,
+            min_movement_cost: c.minMovementCost,
+            max_movement_cost: c.maxMovementCost,
+            min_sensory_range: c.minSensoryRange,
+            max_sensory_range: c.maxSensoryRange,
+            sensor_offset: c.sensorOffset,
+            sensor_angle: c.sensorAngle,
+            steering_gain: c.steeringGain,
+            max_turn_rate: c.maxTurnRate,
+            max_ticks: c.maxTicks,
+            random_seed: c.randomSeed,
+            actual_seed: c.randomSeed,
+            completed_ticks: this.sim.tick,
+          }, null, 2);
+        }
+
+        _buildSummaryJSON() {
+          return JSON.stringify(this.sim.summary(), null, 2);
+        }
+
+        _buildEncountersCSV() {
+          const header = "tick,organism_id,food_id,category,distance,decision,p_consume,v_before,delta_e_received,v_after,organism_energy_after";
+          const rows = this.sim.encounters.map((r) =>
+            [r.tick, r.organism_id, r.food_id, r.category, r.distance, r.decision, r.p_consume, r.v_before, r.delta_e_received, r.v_after, r.organism_energy_after].join(",")
+          );
+          return [header, ...rows].join("\n");
+        }
+
+        _buildMetricsCSV() {
+          const header = [
+            "tick", "living_count", "deaths",
+            "normal_portions_consumed", "normal_pass_decisions", "normal_mean_learned_value", "normal_mean_learned_value_all",
+            "poison_portions_consumed", "poison_pass_decisions", "poison_mean_learned_value", "poison_mean_learned_value_all",
+            "premium_portions_consumed", "premium_pass_decisions", "premium_mean_learned_value", "premium_mean_learned_value_all",
+          ].join(",");
+          const fmt = (v) => (v === null || v === undefined ? "" : v);
+          const rows = this.sim.metrics.map((m) => [
+            m.tick, m.livingCount, m.deaths,
+            m.consumed.NORMAL, m.passes.NORMAL, fmt(m.meanV.NORMAL), fmt(m.meanVAll.NORMAL),
+            m.consumed.POISON, m.passes.POISON, fmt(m.meanV.POISON), fmt(m.meanVAll.POISON),
+            m.consumed.PREMIUM, m.passes.PREMIUM, fmt(m.meanV.PREMIUM), fmt(m.meanVAll.PREMIUM),
+          ].join(","));
+          return [header, ...rows].join("\n");
+        }
+
+        _buildOrganismsCSV() {
+          const header = "organism_id,initial_x,initial_y,initial_heading,movement_speed,movement_energy_cost,sensory_range,death_tick,final_energy,food_consumed_count,total_energy_gained,total_energy_spent,learned_normal,learned_poison,learned_premium,normal_consequence_total,poison_consequence_total,premium_consequence_total,total_negative_food_consequence";
+          const rows = this.sim.organisms.map((o) => [
+            o.id, o.initialX, o.initialY, o.initialHeading,
+            o.traits.movementSpeed, o.traits.movementEnergyCost, o.traits.sensoryRange,
+            o.deathTick === null ? "" : o.deathTick, o.energy, o.foodConsumedCount,
+            o.totalEnergyGained, o.totalEnergySpent,
+            o.learnedValues.NORMAL, o.learnedValues.POISON, o.learnedValues.PREMIUM,
+            o.categoryIntake.NORMAL, o.categoryIntake.POISON, o.categoryIntake.PREMIUM,
+            o.totalNegativeConsequence,
+          ].join(","));
+          return [header, ...rows].join("\n");
+        }
+
+        _download(filename, content, mime) {
+          const blob = content instanceof Blob ? content : new Blob([content], { type: mime || "text/plain" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url; a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+        }
+
+        _copyConfig() {
+          const text = this._buildConfigJSON();
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          this._toast("config.json copied to clipboard");
+        }
+
+        _buildZipBlob(files) {
+          const enc = new TextEncoder();
+          const crcTable = new Uint32Array(256);
+          for (let i = 0; i < 256; i++) {
+            let c = i;
+            for (let j = 0; j < 8; j++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+            crcTable[i] = c >>> 0;
+          }
+          const crc32 = (u8) => {
+            let c = 0xffffffff;
+            for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+            return (c ^ 0xffffffff) >>> 0;
+          };
+          const locals = [];
+          const centrals = [];
+          let offset = 0;
+          for (const f of files) {
+            const nameBytes = enc.encode(f.name);
+            const data = enc.encode(f.content);
+            const crc = crc32(data);
+            const lh = new DataView(new ArrayBuffer(30 + nameBytes.length));
+            lh.setUint32(0, 0x04034b50, true);
+            lh.setUint16(4, 20, true);
+            lh.setUint32(14, crc, true);
+            lh.setUint32(18, data.length, true);
+            lh.setUint32(22, data.length, true);
+            lh.setUint16(26, nameBytes.length, true);
+            new Uint8Array(lh.buffer).set(nameBytes, 30);
+            locals.push(new Uint8Array(lh.buffer), data);
+
+            const ch = new DataView(new ArrayBuffer(46 + nameBytes.length));
+            ch.setUint32(0, 0x02014b50, true);
+            ch.setUint16(4, 20, true);
+            ch.setUint16(6, 20, true);
+            ch.setUint32(16, crc, true);
+            ch.setUint32(20, data.length, true);
+            ch.setUint32(24, data.length, true);
+            ch.setUint16(28, nameBytes.length, true);
+            ch.setUint32(42, offset, true);
+            new Uint8Array(ch.buffer).set(nameBytes, 46);
+            centrals.push(new Uint8Array(ch.buffer));
+            offset += 30 + nameBytes.length + data.length;
+          }
+          const cdSize = centrals.reduce((s, b) => s + b.length, 0);
+          const eocd = new DataView(new ArrayBuffer(22));
+          eocd.setUint32(0, 0x06054b50, true);
+          eocd.setUint16(8, files.length, true);
+          eocd.setUint16(10, files.length, true);
+          eocd.setUint32(12, cdSize, true);
+          eocd.setUint32(16, offset, true);
+          return new Blob([...locals, ...centrals, new Uint8Array(eocd.buffer)], { type: "application/zip" });
+        }
+
+        async _pickOutputDir() {
+          if (!("showDirectoryPicker" in window)) {
+            this._toast("Folder picker unavailable here — Save downloads a single run_<seed>.zip");
+            return;
+          }
+          try {
+            this.outputDirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+            this._toast(`Output folder set: ${this.outputDirHandle.name}/`);
+          } catch (err) {
+            this._toast("Folder picker blocked/cancelled — Save will download run_<seed>.zip");
+          }
+        }
+
+        async _saveRunToFolder() {
+          const folderName = `run_${this.sim.config.randomSeed}`;
+          const files = [
+            { name: "config.json", content: this._buildConfigJSON() },
+            { name: "summary.json", content: this._buildSummaryJSON() },
+            { name: "encounters.csv", content: this._buildEncountersCSV() },
+            { name: "metrics.csv", content: this._buildMetricsCSV() },
+            { name: "organisms.csv", content: this._buildOrganismsCSV() },
+          ];
+          if (this.outputDirHandle) {
+            try {
+              const sub = await this.outputDirHandle.getDirectoryHandle(folderName, { create: true });
+              for (const f of files) {
+                const fh = await sub.getFileHandle(f.name, { create: true });
+                const w = await fh.createWritable();
+                await w.write(f.content);
+                await w.close();
+              }
+              this._toast(`Saved ${this.outputDirHandle.name}/${folderName}/ (5 files)`);
+              return;
+            } catch (err) {
+              // Fallback to zip below
+            }
+          }
+          const zip = this._buildZipBlob(files.map((f) => ({ name: `${folderName}/${f.name}`, content: f.content })));
+          this._download(`${folderName}.zip`, zip, "application/zip");
+          this._toast(`Downloaded ${folderName}.zip`);
+        }
+      }
+
+      window.addEventListener("load", () => {
+        new AppController();
+      });
+    })();
+  </script>
+</body>
+</html>
